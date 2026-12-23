@@ -46,6 +46,28 @@ To update mineflayer (or any Node.js) package and its dependencies, use
 npm update
 ```
 
+### Using this fork
+
+Clone it and run `npm install`. The first install takes a minute or two, because it builds the data package.
+
+To use it as a dependency of another project, add this to that project's `package.json`:
+
+```json
+{
+  "dependencies": {
+    "mineflayer": "github:Exanthiax/mineflayer"
+  },
+  "overrides": {
+    "minecraft-data": "github:Exanthiax/node-minecraft-data#329b2fbbc8b4cd48bce84d2d7532e6fe1c7306f4",
+    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#9a103f1ea2d9835b28a721ddaec38530f2fbecb7",
+    "prismarine-chunk": "github:Exanthiax/prismarine-chunk#b00cc2fc51615dddd4a564fbade862aa1b87e025",
+    "prismarine-physics": "github:Exanthiax/prismarine-physics#1667e81126f6bc372510b8a60d429948c7cdfe4e"
+  }
+}
+```
+
+Copy the `overrides` from this repository's `package.json` dependencies when they change. If your project already lists one of these packages as a dependency, give it the same value there. npm 12 and newer also need `allow-git=all` in the project's `.npmrc`.
+
 ## Documentation
 
 | link | description |

@@ -248,7 +248,8 @@ for (const supportedVersion of mineflayer.testedVersions) {
         })
       })
     })
-    it('animation ids follow the version; 26.3 swings come in swing_animation', () => {
+    it('animation ids follow the version; 26.3 swings come in swing_animation', async () => {
+      await bot.test.pluginsLoaded
       const seen = []
       for (const name of ['entitySwingArm', 'entityHurt', 'entityCriticalEffect']) {
         bot.on(name, (entity) => seen.push([name, entity.id]))
@@ -2424,6 +2425,41 @@ for (const supportedVersion of mineflayer.testedVersions) {
       })
     })
 
+    describe('player action ids', () => {
+      it('starts, cancels and finishes digging and releases the item with the ids of the version', function (done) {
+        server.on('playerJoin', async (client) => {
+          try {
+            await bot.test.pluginsLoaded
+            const loggedIn = once(bot, 'login')
+            await client.write('login', bot.test.generateLoginPacket())
+            await loggedIn
+            const chunk = bot.test.buildChunk()
+            chunk.setBlockType(vec3(1, 65, 1), registry.blocksByName.stone.id)
+            client.write('map_chunk', generateChunkPacket(chunk))
+            await once(bot, 'chunkColumnLoad')
+            bot.entity.position.set(1.5, 66, 1.5)
+            const statuses = []
+            bot._client.write = (name, params) => { if (name === 'block_dig') statuses.push(params.status) }
+            const block = bot.blockAt(vec3(1, 65, 1))
+
+            bot.dig(block, 'ignore').catch(() => {})
+            await sleep(50)
+            bot.stopDigging()
+            bot.digTime = () => 0
+            bot.dig(block, 'ignore').catch(() => {})
+            await sleep(50)
+            bot.deactivateItem()
+
+            const shifted = bot.registry.version['>=']('26.3')
+            assert.deepStrictEqual(statuses, shifted ? [0, 2, 0, 3, 6] : [0, 1, 0, 2, 5])
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
+    })
+
     describe('block prediction sequence', () => {
       it('shares one pre-incremented counter across use_item and use_item_on, 0 on release', function (done) {
         const useItemFields = registry.protocol?.play?.toServer?.types?.packet_use_item?.[1]
@@ -2603,6 +2639,58 @@ for (const supportedVersion of mineflayer.testedVersions) {
           bot.quickBarSlot = 0
           bot.inventory.updateSlot(bot.QUICK_BAR_START, new Item(registry.itemsByName.stone.id, 1))
           bot.activateItem()
+        })
+      })
+    })
+
+    describe('26.3 movement', () => {
+      before(function () {
+        if (!registry.version['>=']('26.3')) this.skip()
+      })
+
+      it('applies every step of a stepped move', async () => {
+        await bot.test.pluginsLoaded
+        bot._client.emit('sync_entity_position', { entityId: 8, positionType: 'linear', x: 1, y: 2, z: 3, yaw: 0, pitch: 0 })
+        const entity = bot.entities[8]
+        assert.deepStrictEqual(entity.position.toArray(), [1, 2, 3])
+        bot._client.emit('rel_entity_move', { entityId: 8, move: { onGround: true, steps: [{ dX: 4096, dY: 0, dZ: -4096, ticks: 1 }, { dX: 2048, dY: 4096, dZ: 0, ticks: 2 }] } })
+        assert.deepStrictEqual(entity.position.toArray(), [2.5, 3, 2])
+        bot._client.emit('entity_move_look', { entityId: 8, yaw: 0, pitch: 0, move: { onGround: true, steps: [{ dX: 0, dY: -4096, dZ: 0, ticks: 0 }] } })
+        assert.deepStrictEqual(entity.position.toArray(), [2.5, 2, 2])
+        bot._client.emit('sync_entity_position', { entityId: 8, positionType: 'stepped', steps: [{ x: 5, y: 5, z: 5, tickOffset: 1 }, { x: 6, y: 7, z: 8, tickOffset: 2 }], yaw: 0, pitch: 0 })
+        assert.deepStrictEqual(entity.position.toArray(), [6, 7, 8])
+      })
+
+      it('sends at most one position packet per tick around a teleport and a respawn', function (done) {
+        this.timeout(10000)
+        server.on('playerJoin', async (client) => {
+          const write = bot._client.write
+          try {
+            client.write('login', bot.test.generateLoginPacket())
+            client.write('map_chunk', generateChunkPacket(bot.test.buildChunk()))
+            await once(bot, 'chunkColumnLoad')
+            const teleport = { x: 1.5, y: 200, z: 1.5, dx: 0, dy: 0, dz: 0, pitch: 0, yaw: 0, flags: {}, teleportId: 1 }
+            const ticks = [[]]
+            bot._client.write = function (name, params) {
+              if (name === 'tick_end') ticks.push([])
+              else if (name === 'position' || name === 'position_look') ticks.at(-1).push(name)
+              return write.call(this, name, params)
+            }
+            bot._client.emit('position', teleport)
+            await sleep(300)
+            bot._client.emit('position', { ...teleport, y: 210, teleportId: 2 })
+            await sleep(300)
+            bot.emit('death')
+            bot._client.emit('position', { ...teleport, y: 220, teleportId: 3 })
+            await sleep(2000)
+            assert.ok(ticks.flat().length > 10, `the bot moved: ${ticks.flat().length} packets`)
+            assert.deepStrictEqual(ticks.filter(sent => sent.length > 1), [])
+            done()
+          } catch (err) {
+            done(err)
+          } finally {
+            bot._client.write = write
+          }
         })
       })
     })

@@ -17,7 +17,7 @@ First time using Node.js? You may want to start with the [tutorial](tutorial.md)
 
 ## Features
 
- * Supports Minecraft 1.8 to 26.3 (1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21, 1.21.9, 1.21.11, 26.1, 26.2, 26.3) <!--version-->
+ * Supports Minecraft 1.8 to 26.4.1 (1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21, 1.21.9, 1.21.11, 26.1, 26.2, 26.3, 26.4, 26.4.1) <!--version-->
  * Entity knowledge and tracking.
  * Block knowledge. You can query the world around you. Milliseconds to find any block.
  * Physics and movement - handle all bounding boxes
@@ -58,10 +58,12 @@ To use it as a dependency of another project, add this to that project's `packag
     "mineflayer": "github:Exanthiax/mineflayer#<commit>"
   },
   "overrides": {
-    "minecraft-data": "github:Exanthiax/node-minecraft-data#34359e9189321080a97c4a8760d86c93483889dd",
-    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#25580530dfae2b6cef690e139f4d60cd1fe43455",
-    "prismarine-chunk": "github:Exanthiax/prismarine-chunk#df19a22128f457ae2f5d9daa007ef118aacd7184",
-    "prismarine-physics": "github:Exanthiax/prismarine-physics#1667e81126f6bc372510b8a60d429948c7cdfe4e"
+    "minecraft-data": "github:Exanthiax/node-minecraft-data#31575c259bf3b0f5bed6e58c16341566b457b5a8",
+    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#1d4deb2aa109ed6182bec012a3f4c1bd8e36c540",
+    "prismarine-chunk": "github:Exanthiax/prismarine-chunk#3b48f0f5457ab58944f6763d986731ac15923c8d",
+    "prismarine-item": "github:Exanthiax/prismarine-item#d74c7ccdaacf4b8fdea9c65e70519911f475eac0",
+    "prismarine-physics": "github:Exanthiax/prismarine-physics#3f6bcca7d8acee304f36f02a773ec6205950465a",
+    "prismarine-windows": "github:Exanthiax/prismarine-windows#40b893432a6d6680f9c871fa3817a37416e0cef5"
   }
 }
 ```

@@ -21,20 +21,20 @@
   },
   "license": "MIT",
   "dependencies": {
-    "minecraft-data": "github:Exanthiax/node-minecraft-data#34359e9189321080a97c4a8760d86c93483889dd",
-    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#25580530dfae2b6cef690e139f4d60cd1fe43455",
+    "minecraft-data": "github:Exanthiax/node-minecraft-data#31575c259bf3b0f5bed6e58c16341566b457b5a8",
+    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#1d4deb2aa109ed6182bec012a3f4c1bd8e36c540",
     "mojangson": "^2.0.4",
     "prismarine-biome": "^1.1.1",
     "prismarine-block": "^1.22.0",
     "prismarine-chat": "^1.7.1",
-    "prismarine-chunk": "github:Exanthiax/prismarine-chunk#df19a22128f457ae2f5d9daa007ef118aacd7184",
+    "prismarine-chunk": "github:Exanthiax/prismarine-chunk#3b48f0f5457ab58944f6763d986731ac15923c8d",
     "prismarine-entity": "^2.5.0",
-    "prismarine-item": "^1.17.0",
+    "prismarine-item": "github:Exanthiax/prismarine-item#d74c7ccdaacf4b8fdea9c65e70519911f475eac0",
     "prismarine-nbt": "^2.0.0",
-    "prismarine-physics": "github:Exanthiax/prismarine-physics#1667e81126f6bc372510b8a60d429948c7cdfe4e",
+    "prismarine-physics": "github:Exanthiax/prismarine-physics#3f6bcca7d8acee304f36f02a773ec6205950465a",
     "prismarine-recipe": "^1.5.0",
     "prismarine-registry": "^1.10.0",
-    "prismarine-windows": "^2.9.0",
+    "prismarine-windows": "github:Exanthiax/prismarine-windows#40b893432a6d6680f9c871fa3817a37416e0cef5",
     "prismarine-world": "^3.6.0",
     "protodef": "^1.18.0",
     "typed-emitter": "^1.0.0",
@@ -56,6 +56,8 @@
     "minecraft-data": "$minecraft-data",
     "minecraft-protocol": "$minecraft-protocol",
     "prismarine-chunk": "$prismarine-chunk",
-    "prismarine-physics": "$prismarine-physics"
+    "prismarine-item": "$prismarine-item",
+    "prismarine-physics": "$prismarine-physics",
+    "prismarine-windows": "$prismarine-windows"
   }
 }

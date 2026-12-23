@@ -59,11 +59,11 @@ To use it as a dependency of another project, add this to that project's `packag
   },
   "overrides": {
     "minecraft-data": "github:Exanthiax/node-minecraft-data#31575c259bf3b0f5bed6e58c16341566b457b5a8",
-    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#f8a10f1099b491eebcc5aa4ed34f02b4549881ca",
+    "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#1d4deb2aa109ed6182bec012a3f4c1bd8e36c540",
     "prismarine-chunk": "github:Exanthiax/prismarine-chunk#3b48f0f5457ab58944f6763d986731ac15923c8d",
-    "prismarine-item": "github:Exanthiax/prismarine-item#f040de35a3af0afa70168425b49c26e22a756fda",
+    "prismarine-item": "github:Exanthiax/prismarine-item#d74c7ccdaacf4b8fdea9c65e70519911f475eac0",
     "prismarine-physics": "github:Exanthiax/prismarine-physics#3f6bcca7d8acee304f36f02a773ec6205950465a",
-    "prismarine-windows": "github:Exanthiax/prismarine-windows#edb0412287edf92216e98561733074dad8ba54f0"
+    "prismarine-windows": "github:Exanthiax/prismarine-windows#40b893432a6d6680f9c871fa3817a37416e0cef5"
   }
 }
 ```

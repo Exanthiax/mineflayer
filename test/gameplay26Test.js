@@ -295,9 +295,8 @@ for (const version of ['26.4', '26.4.1']) {
       const item = new Item(bot.registry.itemsByName.iron_pickaxe.id, 1)
       item.components.push({ type: 'damage', data: 3 })
       bot._client.emit('set_cursor_item', { contents: Item.toNotch(item) })
-      assert.equal(bot.currentWindow.selectedItem, bot.inventory.selectedItem)
-      assert.deepEqual(bot.inventory.selectedItem.components, item.components)
-      assert.equal(typeof Item.toHashedNotch(bot.inventory.selectedItem).components[0].hash, 'number')
+      assert.deepEqual(bot.currentWindow.selectedItem.components, item.components)
+      assert.equal(typeof Item.toHashedNotch(bot.currentWindow.selectedItem).components[0].hash, 'number')
       bot._client.emit('set_cursor_item', { contents: Item.toNotch(null) })
       assert.equal(bot.inventory.selectedItem, null)
       assert.equal(bot.currentWindow.selectedItem, null)
@@ -384,9 +383,71 @@ describe('older versions', () => {
         require('../lib/plugins/inventory')(bot, {})
         const chest = windows.createWindow(3, version === '1.16.5' ? 'minecraft:generic_9x3' : 2, 'Chest', 63)
         bot.currentWindow = chest
-        chest.selectedItem = bot.inventory.selectedItem = new Item(1, 1)
+        chest.selectedItem = new Item(1, 1)
         close(bot)
         assert.equal(bot.inventory.selectedItem, null)
+      }
+    })
+  }
+
+  for (const version of ['1.21.4', '26.3', '26.4', '26.4.1']) {
+    const setup = () => {
+      const bot = createBot(version)
+      require('../lib/plugins/inventory')(bot, {})
+      require('../lib/plugins/simple_inventory')(bot)
+      const Item = require('prismarine-item')(bot.registry)
+      const stack = (count, name) => Item.fromNotch({
+        itemId: 1,
+        itemCount: count,
+        addedComponentCount: name ? 1 : 0,
+        removedComponentCount: 0,
+        components: name ? [{ type: 'custom_name', data: { type: 'string', value: name } }] : [],
+        removeComponents: []
+      })
+      // A loop that never yields to timers would hang the whole test run
+      const write = bot._client.write
+      bot._client.write = (name, data) => {
+        if (bot.writes.length > 40) throw new Error('endless clicking')
+        write(name, data)
+      }
+      return { bot, stack }
+    }
+    const contents = window => window.slots.filter(Boolean).map(item => [item.count, item.components.length]).sort((a, b) => a[1] - b[1] || a[0] - b[0])
+
+    it(`tosses from a stack beside a named one on ${version}`, async () => {
+      const { bot, stack } = setup()
+      bot.inventory.updateSlot(10, stack(10))
+      bot.inventory.updateSlot(11, stack(5, 'Named'))
+      await bot.toss(1, null, 3)
+      assert.equal(bot.inventory.selectedItem, null)
+      if (bot.protocolVersion >= 778) assert.deepEqual(contents(bot.inventory), [[7, 0], [5, 1]])
+    })
+
+    it(`transfers past a named stack on ${version}`, async () => {
+      const { bot, stack } = setup()
+      bot.inventory.updateSlot(10, stack(10))
+      bot.inventory.updateSlot(36, stack(5, 'Named'))
+      await bot.transfer({ window: bot.inventory, itemType: 1, metadata: null, count: 4, sourceStart: 9, sourceEnd: 36, destStart: 36, destEnd: 45 })
+      assert.equal(bot.inventory.selectedItem, null)
+      if (bot.protocolVersion >= 778) assert.deepEqual(contents(bot.inventory), [[4, 0], [6, 0], [5, 1]])
+    })
+
+    it(`moves an item without an extra click after a resync in a container on ${version}`, async () => {
+      const { bot, stack } = setup()
+      const Item = require('prismarine-item')(bot.registry)
+      bot._client.emit('open_window', { windowId: 3, inventoryType: 2, windowTitle: { type: 'string', value: 'Chest' } })
+      const window = bot.currentWindow
+      bot._client.emit('window_items', { windowId: 3, stateId: 1, items: window.slots.map(() => Item.toNotch(null)), carriedItem: Item.toNotch(stack(5)) })
+      await bot.clickWindow(0, 0, 0)
+      bot.writes.length = 0
+      await bot.moveSlotItem(0, 1)
+      assert.deepEqual(bot.writes.map(({ data }) => data.slot), [0, 1])
+      window.updateSlot(2, stack(2, 'Named'))
+      if (bot.protocolVersion >= 778) {
+        bot.writes.length = 0
+        await bot.moveSlotItem(1, 2)
+        assert.deepEqual(bot.writes.map(({ data }) => data.slot), [1, 2, 1])
+        assert.equal(window.selectedItem, null)
       }
     })
   }

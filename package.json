@@ -21,7 +21,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "minecraft-data": "github:Exanthiax/node-minecraft-data#329b2fbbc8b4cd48bce84d2d7532e6fe1c7306f4",
+    "minecraft-data": "github:Exanthiax/node-minecraft-data#d31c19c4b53e18659fb4d62fee6804dc3e94a511",
     "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#9a103f1ea2d9835b28a721ddaec38530f2fbecb7",
     "mojangson": "^2.0.4",
     "prismarine-biome": "^1.1.1",

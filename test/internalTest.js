@@ -12,6 +12,7 @@ const { getPort } = require('./common/util')
 
 for (const supportedVersion of mineflayer.testedVersions) {
   const registry = require('prismarine-registry')(supportedVersion)
+  const swingPacket = registry.supportFeature('swingUsesPunchPacket') ? 'punch' : 'arm_animation' // 26.3+: swing became punch
   const version = registry.version
   const Chunk = require('prismarine-chunk')(supportedVersion)
   const Item = require('prismarine-item')(registry)
@@ -247,6 +248,43 @@ for (const supportedVersion of mineflayer.testedVersions) {
         })
       })
     })
+    it('animation ids follow the version; 26.3 swings come in swing_animation', async () => {
+      await bot.test.pluginsLoaded
+      const seen = []
+      for (const name of ['entitySwingArm', 'entityHurt', 'entityCriticalEffect']) {
+        bot.on(name, (entity) => seen.push([name, entity.id]))
+      }
+      bot._client.emit('animation', { entityId: 8, animation: 1 })
+      if (bot.supportFeature('animateWithoutSwings')) {
+        bot._client.emit('swing_animation', { entityId: 8, hand: 0, animationType: 0, duration: 6 })
+        assert.deepStrictEqual(seen, [['entityCriticalEffect', 8], ['entitySwingArm', 8]])
+      } else {
+        assert.deepStrictEqual(seen, [['entityHurt', 8]])
+      }
+    })
+
+    it('emits entityWake once when a player leaves a bed', async function () {
+      if (!bot.supportFeature('mcDataHasEntityMetadata')) return this.skip()
+      await bot.test.pluginsLoaded
+      const events = []
+      for (const name of ['entitySleep', 'entityWake']) bot.on(name, () => events.push(name))
+      const id = registry.entitiesByName.player.id
+      bot.entities[8] = Object.assign(new (require('prismarine-entity')(registry))(8), { name: 'player', type: 'player', entityType: id })
+      const key = registry.entitiesByName.player.metadataKeys.indexOf('pose')
+      const pose = value => bot._client.emit('entity_metadata', { entityId: 8, metadata: [{ key, type: 'pose', value }] })
+      pose(2)
+      bot._client.emit('animation', { entityId: 8, animation: bot.supportFeature('animateWithoutSwings') ? 0 : 2 })
+      pose(0)
+      assert.deepStrictEqual(events, ['entitySleep', 'entityWake'])
+    })
+
+    it('knows every bed block', async () => {
+      await bot.test.pluginsLoaded
+      const beds = registry.blocksArray.filter(block => /(^|_)bed$/.test(block.name))
+      assert.ok(beds.length > 0)
+      assert.deepStrictEqual(beds.filter(block => !bot.isABed(block)).map(block => block.name), [])
+    })
+
     it('blockAt', (done) => {
       const pos = vec3(1, 65, 1)
       const goldId = bot.registry.blocksByName.gold_block.id
@@ -1858,7 +1896,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
           await bot.activateBlock(block, vec3(-1, 0, 0))
           try {
             const scale = bot.supportFeature('blockPlaceHasHandAndFloatCursor') || bot.supportFeature('blockPlaceHasInsideBlock') ? 1 : 16
-            assert.deepStrictEqual(writes.map(w => w.name), ['block_place', 'arm_animation', 'block_place', 'arm_animation'])
+            assert.deepStrictEqual(writes.map(w => w.name), ['block_place', swingPacket, 'block_place', swingPacket])
             const cursor = ({ params }) => [params.cursorX / scale, params.cursorY / scale, params.cursorZ / scale, params.direction]
             assert.deepStrictEqual(cursor(writes[0]), [0.5, 1, 0.5, 1])
             assert.deepStrictEqual(cursor(writes[2]), [0, 0.5, 0.5, 4])
@@ -2030,7 +2068,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
           bot.inventory.updateSlot(bot.QUICK_BAR_START, new Item(registry.itemsByName.stone.id, 1))
           await bot._genericPlace({ position: vec3(1, 65, 1) }, vec3(0, 1, 0), { forceLook: 'ignore', swingArm: 'right' })
           try {
-            assert.deepStrictEqual(writes, ['block_place', 'arm_animation'])
+            assert.deepStrictEqual(writes, ['block_place', swingPacket])
             done()
           } catch (err) {
             done(err)
@@ -2409,6 +2447,42 @@ for (const supportedVersion of mineflayer.testedVersions) {
       })
     })
 
+    describe('player action ids', () => {
+      it('starts, cancels and finishes digging and releases the item with the ids of the version', function (done) {
+        server.on('playerJoin', async (client) => {
+          try {
+            await bot.test.pluginsLoaded
+            const loggedIn = once(bot, 'login')
+            await client.write('login', bot.test.generateLoginPacket())
+            await loggedIn
+            const chunk = bot.test.buildChunk()
+            chunk.setBlockType(vec3(1, 65, 1), registry.blocksByName.stone.id)
+            client.write('map_chunk', generateChunkPacket(chunk))
+            await once(bot, 'chunkColumnLoad')
+            bot.entity.position.set(1.5, 66, 1.5)
+            const statuses = []
+            bot._client.write = (name, params) => { if (name === 'block_dig') statuses.push(params.status) }
+            const block = bot.blockAt(vec3(1, 65, 1))
+
+            bot.digTime = () => 5000
+            bot.dig(block, 'ignore').catch(() => {})
+            await sleep(50)
+            bot.stopDigging()
+            bot.digTime = () => 0
+            bot.dig(block, 'ignore').catch(() => {})
+            await sleep(50)
+            bot.deactivateItem()
+
+            const shifted = bot.registry.version['>=']('26.3')
+            assert.deepStrictEqual(statuses, shifted ? [0, 2, 0, 3, 6] : [0, 1, 0, 2, 5])
+            done()
+          } catch (err) {
+            done(err)
+          }
+        })
+      })
+    })
+
     describe('block prediction sequence', () => {
       it('shares one pre-incremented counter across use_item and use_item_on, 0 on release', function (done) {
         const useItemFields = registry.protocol?.play?.toServer?.types?.packet_use_item?.[1]
@@ -2477,7 +2551,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             await placed
             bot.activateItem()
 
-            assert.deepStrictEqual(writes.filter(([name]) => name !== 'arm_animation'), [
+            assert.deepStrictEqual(writes.filter(([name]) => name !== swingPacket), [
               ['use_item', 1],
               ['block_dig', 0],
               ['block_place', 2],
@@ -2588,6 +2662,58 @@ for (const supportedVersion of mineflayer.testedVersions) {
           bot.quickBarSlot = 0
           bot.inventory.updateSlot(bot.QUICK_BAR_START, new Item(registry.itemsByName.stone.id, 1))
           bot.activateItem()
+        })
+      })
+    })
+
+    describe('26.3 movement', () => {
+      before(function () {
+        if (!registry.version['>=']('26.3')) this.skip()
+      })
+
+      it('applies every step of a stepped move', async () => {
+        await bot.test.pluginsLoaded
+        bot._client.emit('sync_entity_position', { entityId: 8, positionType: 'linear', x: 1, y: 2, z: 3, yaw: 0, pitch: 0 })
+        const entity = bot.entities[8]
+        assert.deepStrictEqual(entity.position.toArray(), [1, 2, 3])
+        bot._client.emit('rel_entity_move', { entityId: 8, move: { onGround: true, steps: [{ dX: 4096, dY: 0, dZ: -4096, ticks: 1 }, { dX: 2048, dY: 4096, dZ: 0, ticks: 2 }] } })
+        assert.deepStrictEqual(entity.position.toArray(), [2.5, 3, 2])
+        bot._client.emit('entity_move_look', { entityId: 8, yaw: 0, pitch: 0, move: { onGround: true, steps: [{ dX: 0, dY: -4096, dZ: 0, ticks: 0 }] } })
+        assert.deepStrictEqual(entity.position.toArray(), [2.5, 2, 2])
+        bot._client.emit('sync_entity_position', { entityId: 8, positionType: 'stepped', steps: [{ x: 5, y: 5, z: 5, tickOffset: 1 }, { x: 6, y: 7, z: 8, tickOffset: 2 }], yaw: 0, pitch: 0 })
+        assert.deepStrictEqual(entity.position.toArray(), [6, 7, 8])
+      })
+
+      it('sends at most one position packet per tick around a teleport and a respawn', function (done) {
+        this.timeout(10000)
+        server.on('playerJoin', async (client) => {
+          const write = bot._client.write
+          try {
+            client.write('login', bot.test.generateLoginPacket())
+            client.write('map_chunk', generateChunkPacket(bot.test.buildChunk()))
+            await once(bot, 'chunkColumnLoad')
+            const teleport = { x: 1.5, y: 200, z: 1.5, dx: 0, dy: 0, dz: 0, pitch: 0, yaw: 0, flags: {}, teleportId: 1 }
+            const ticks = [[]]
+            bot._client.write = function (name, params) {
+              if (name === 'tick_end') ticks.push([])
+              else if (name === 'position' || name === 'position_look') ticks.at(-1).push(name)
+              return write.call(this, name, params)
+            }
+            bot._client.emit('position', teleport)
+            await sleep(300)
+            bot._client.emit('position', { ...teleport, y: 210, teleportId: 2 })
+            await sleep(300)
+            bot.emit('death')
+            bot._client.emit('position', { ...teleport, y: 220, teleportId: 3 })
+            await sleep(2000)
+            assert.ok(ticks.flat().length > 10, `the bot moved: ${ticks.flat().length} packets`)
+            assert.deepStrictEqual(ticks.filter(sent => sent.length > 1), [])
+            done()
+          } catch (err) {
+            done(err)
+          } finally {
+            bot._client.write = write
+          }
         })
       })
     })
@@ -2724,7 +2850,9 @@ for (const supportedVersion of mineflayer.testedVersions) {
               bot._client.emit('position', { ...teleport, y: 90, teleportId: 1 })
               bot._client.emit('position', { ...teleport, y: 100, teleportId: 2 })
               await new Promise(resolve => bot.once('physicsTick', resolve))
-              assert.deepStrictEqual(replies, [90, 100], 'each queued teleport gets its own reply on the same tick')
+              // 26.3+ confirms only the newest teleport (a stale confirm with its old position gets the bot kicked)
+              const expected = bot.supportFeature('teleportConfirmHasPosition') ? [100] : [90, 100]
+              assert.deepStrictEqual(replies, expected, 'each queued teleport gets its own reply on the same tick')
             } finally {
               bot._client.write = write
             }

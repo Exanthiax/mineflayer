@@ -58,7 +58,7 @@ To use it as a dependency of another project, add this to that project's `packag
     "mineflayer": "github:Exanthiax/mineflayer#<commit>"
   },
   "overrides": {
-    "minecraft-data": "github:Exanthiax/node-minecraft-data#d4fcb89c7f7d800d3735657b4a247e21e574baf5",
+    "minecraft-data": "github:Exanthiax/node-minecraft-data#34359e9189321080a97c4a8760d86c93483889dd",
     "minecraft-protocol": "github:Exanthiax/node-minecraft-protocol#25580530dfae2b6cef690e139f4d60cd1fe43455",
     "prismarine-chunk": "github:Exanthiax/prismarine-chunk#df19a22128f457ae2f5d9daa007ef118aacd7184",
     "prismarine-physics": "github:Exanthiax/prismarine-physics#1667e81126f6bc372510b8a60d429948c7cdfe4e"

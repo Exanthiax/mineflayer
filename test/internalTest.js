@@ -263,6 +263,28 @@ for (const supportedVersion of mineflayer.testedVersions) {
       }
     })
 
+    it('emits entityWake once when a player leaves a bed', async function () {
+      if (!bot.supportFeature('mcDataHasEntityMetadata')) return this.skip()
+      await bot.test.pluginsLoaded
+      const events = []
+      for (const name of ['entitySleep', 'entityWake']) bot.on(name, () => events.push(name))
+      const id = registry.entitiesByName.player.id
+      bot.entities[8] = Object.assign(new (require('prismarine-entity')(registry))(8), { name: 'player', type: 'player', entityType: id })
+      const key = registry.entitiesByName.player.metadataKeys.indexOf('pose')
+      const pose = value => bot._client.emit('entity_metadata', { entityId: 8, metadata: [{ key, type: 'pose', value }] })
+      pose(2)
+      bot._client.emit('animation', { entityId: 8, animation: bot.supportFeature('animateWithoutSwings') ? 0 : 2 })
+      pose(0)
+      assert.deepStrictEqual(events, ['entitySleep', 'entityWake'])
+    })
+
+    it('knows every bed block', async () => {
+      await bot.test.pluginsLoaded
+      const beds = registry.blocksArray.filter(block => /(^|_)bed$/.test(block.name))
+      assert.ok(beds.length > 0)
+      assert.deepStrictEqual(beds.filter(block => !bot.isABed(block)).map(block => block.name), [])
+    })
+
     it('blockAt', (done) => {
       const pos = vec3(1, 65, 1)
       const goldId = bot.registry.blocksByName.gold_block.id
@@ -2442,6 +2464,7 @@ for (const supportedVersion of mineflayer.testedVersions) {
             bot._client.write = (name, params) => { if (name === 'block_dig') statuses.push(params.status) }
             const block = bot.blockAt(vec3(1, 65, 1))
 
+            bot.digTime = () => 5000
             bot.dig(block, 'ignore').catch(() => {})
             await sleep(50)
             bot.stopDigging()
